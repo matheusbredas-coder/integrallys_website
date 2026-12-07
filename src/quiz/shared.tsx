@@ -5,7 +5,7 @@
  */
 import type { Dispatch, FormEvent, ReactNode, SetStateAction } from 'react';
 import { motion, AnimatePresence } from 'motion/react';
-import { BellRing, CalendarCheck, Clock, Gift, Phone, UserPlus, X } from 'lucide-react';
+import { BellRing, CalendarCheck, Clock, Gift, MessageCircle, Phone, UserPlus, X } from 'lucide-react';
 import logoImg from '../assets/images/logo.jpg';
 import { trackEvent } from '../lib/analytics';
 import { isValidBrMobile, nationalDigits } from '../lib/phone';
@@ -287,9 +287,8 @@ export function ContactForm({
 }
 
 /**
- * Tela final de quem a recepção vai ligar: o protocolo indicado e de qual número vem a ligação.
- * O quiz do rosto troca o topo (`eyebrow`, `intro`), o cartão do protocolo (`highlight`) e o
- * aviso da ligação (`callText`, que recebe se é horário comercial).
+ * Tela final do quiz do corpo, de quem a recepção vai ligar: o protocolo indicado e de qual
+ * número vem a ligação.
  */
 export function HotEnding({
   firstName,
@@ -355,6 +354,48 @@ export function HotEnding({
       >
         <UserPlus size={16} /> Salvar Contato
       </a>
+    </Ending>
+  );
+}
+
+/**
+ * Tela final do quiz do rosto: a pessoa manda a primeira mensagem (Matheus, 07/12/2026). Um
+ * número digitado não provava nada; a mensagem prova que o número existe e que ela quer falar.
+ * Por isso um botão só, e nada de ligação na tela.
+ */
+export function WhatsAppEnding({
+  icon,
+  firstName,
+  intro,
+  highlight,
+  message,
+  onTap,
+}: {
+  icon: ReactNode;
+  firstName: string;
+  intro: ReactNode;
+  highlight: ReactNode;
+  /** A mensagem que já aparece escrita no WhatsApp dela. */
+  message: string;
+  onTap: () => void;
+}) {
+  const horario = devStart()?.horario;
+  const dentro = horario ? horario === 'dentro' : isBusinessHours();
+  return (
+    <Ending icon={icon} eyebrow="Último passo" title={`${firstName ? `${firstName}, falta` : 'Falta'} só confirmar!`}>
+      <p className="mb-3 text-sm leading-snug text-brand-muted sm:mb-5 sm:text-base">{intro}</p>
+      {highlight}
+      <a
+        href={whatsappLink(message)}
+        onClick={onTap}
+        className="flex w-full items-center justify-center gap-2.5 rounded-full bg-[#128C4B] px-6 py-4 text-lg font-bold text-white shadow-lg shadow-[#128C4B]/25 transition-all hover:brightness-110"
+      >
+        <MessageCircle size={22} /> Confirmar no WhatsApp
+      </a>
+      <p className="mt-3 text-xs leading-snug text-brand-muted sm:text-sm">
+        A mensagem já vai escrita, é só enviar.{' '}
+        {dentro ? 'A nossa equipe responde em seguida.' : 'A nossa equipe responde no próximo horário de atendimento.'}
+      </p>
     </Ending>
   );
 }

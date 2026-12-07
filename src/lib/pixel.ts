@@ -5,7 +5,8 @@
  * público por natureza. Sem a variável nada é carregado e as chamadas viram no-op, então
  * um teste local não manda evento nenhum para o Meta.
  *
- * Só a lead quente dispara `Lead`. É nele que a campanha otimiza, então disparar para
+ * No quiz do corpo, só a lead quente dispara `Lead`. No do rosto, o `Lead` sai do CRM quando a
+ * pessoa escreve no WhatsApp. É nele que a campanha otimiza, então disparar para
  * quem mora longe ou não tem orçamento ensinaria o Meta a trazer mais gente assim.
  */
 

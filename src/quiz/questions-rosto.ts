@@ -39,8 +39,8 @@ export type RostoAnswers = {
 export type RostoTier = 'quente' | 'fria qualificada';
 
 /**
- * Sem a pergunta do orçamento, ninguém que chega ao contato é "fria": todo mundo dispara o
- * `Lead`. "Só estou pesquisando" vira "fria qualificada", igual ao quiz do corpo, para a
+ * Sem a pergunta do orçamento, ninguém que chega ao contato é "fria". Não decide mais o `Lead`
+ * do Meta: ele sai quando a pessoa escreve no WhatsApp. "Só estou pesquisando" vira "fria qualificada", igual ao quiz do corpo, para a
  * equipe saber que não é para hoje.
  */
 export function rostoTierOf(a: RostoAnswers): RostoTier {

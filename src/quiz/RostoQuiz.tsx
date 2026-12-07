@@ -1,13 +1,12 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { CheckCircle, MapPin } from 'lucide-react';
 import heroImg from '../assets/images/hero.jpg';
 import antesImg from '../assets/images/quiz/rosto-antes.jpg';
 import depoisImg from '../assets/images/quiz/rosto-depois.jpg';
 import { trackEvent } from '../lib/analytics';
-import { identifyPixelUser, trackPixel, trackPixelCustom } from '../lib/pixel';
-import { leadEventId, markSentFromThisBrowser, sentFromThisBrowser } from '../lib/leadOnce';
-import { submitQuizLead } from '../lib/lead';
-import { RECEPTION_NAME } from '../lib/constants';
+import { identifyPixelUser, trackPixelCustom } from '../lib/pixel';
+import { markSentFromThisBrowser } from '../lib/leadOnce';
+import { confirmOnWhatsApp, submitQuizLead } from '../lib/lead';
 import { CityMap } from './CityMap';
 import { IN_AREA, INICIOS, labelOf } from './questions';
 import { AREAS_ROSTO, JA_FEZ, ROSTO_PROTOCOL, rostoTierOf, type RostoAnswers } from './questions-rosto';
@@ -16,10 +15,10 @@ import {
   ContactForm,
   Cover,
   Ending,
-  HotEnding,
   Question,
   QuizShell,
   SemanalQuestion,
+  WhatsAppEnding,
   cityName,
   contactCheck,
   devStart,
@@ -54,6 +53,8 @@ export function RostoQuiz() {
   const [answers, setAnswers] = useState<RostoAnswers>({ areas: [] });
   const [contact, setContact] = useState<Contact>(() => ({ nome: devStart()?.nome ?? '', whatsapp: '', website: '' }));
   const [status, setStatus] = useState<'idle' | 'sending' | 'error'>('idle');
+  const [leadId, setLeadId] = useState<string | undefined>();
+  const tapped = useRef(false);
 
   const go = (next: Screen) => setHistory((h) => [...h, next]);
   const back = () => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h));
@@ -63,6 +64,24 @@ export function RostoQuiz() {
   useEffect(() => {
     trackEvent('quiz_step', { step: screen, quiz: QUIZ });
   }, [screen]);
+
+  // Voltou do WhatsApp: agora a mensagem provavelmente já foi. O aviso do toque pode ter se
+  // perdido, ou a pessoa demorou mais para enviar do que o CRM espera.
+  useEffect(() => {
+    if (!leadId) return;
+    const onBack = () => {
+      if (document.visibilityState === 'visible' && tapped.current) confirmOnWhatsApp(leadId);
+    };
+    document.addEventListener('visibilitychange', onBack);
+    return () => document.removeEventListener('visibilitychange', onBack);
+  }, [leadId]);
+
+  const onWhatsAppTap = () => {
+    tapped.current = true;
+    trackEvent('quiz_whatsapp', { quiz: QUIZ });
+    trackPixelCustom('QuizWhatsApp', { quiz: QUIZ });
+    if (leadId) confirmOnWhatsApp(leadId);
+  };
 
   const step = STEP_OF[screen];
 
@@ -90,6 +109,7 @@ export function RostoQuiz() {
       qualificacao: tier,
       website: contact.website,
       formulario: 'Site — quiz de rosto',
+      confirmaNoWhatsApp: true,
       respostas: {
         Tratamento: 'Toxina botulínica',
         'O que mais incomoda': answers.areas.map((v) => labelOf(AREAS_ROSTO, v)).join(', '),
@@ -107,18 +127,17 @@ export function RostoQuiz() {
     }
 
     trackEvent('generate_lead', { method: 'quiz', quiz: QUIZ, qualificacao: tier, protocolo: ROSTO_PROTOCOL.slug, repetida: result.duplicate });
-    // Um Lead por pessoa: ver leadOnce.ts. A checagem do navegador vem ANTES de marcar.
-    // Sem a pergunta do orçamento não existe lead "fria" aqui: toda lead dispara o `Lead`.
-    const repeat = result.duplicate || sentFromThisBrowser();
+    // O `Lead` NÃO sai daqui: terminar o quiz não é mais o que a campanha procura. Ele sai do
+    // CRM quando a mensagem dela chega no WhatsApp (features/quiz-confirm). `QuizCompleto` é
+    // só para relatório e público.
     markSentFromThisBrowser();
-    if (!repeat) {
-      identifyPixelUser({
-        phone: phoneDigits,
-        name: contact.nome,
-        city: answers.cidade && IN_AREA.has(answers.cidade) ? cityName(answers.cidade) : undefined,
-      });
-      trackPixel('Lead', { content_name: ROSTO_PROTOCOL.name, content_category: tier }, await leadEventId(phoneDigits));
-    }
+    identifyPixelUser({
+      phone: phoneDigits,
+      name: contact.nome,
+      city: answers.cidade && IN_AREA.has(answers.cidade) ? cityName(answers.cidade) : undefined,
+    });
+    trackPixelCustom('QuizCompleto', { quiz: QUIZ });
+    setLeadId(result.id);
     go('fimQuente');
     setStatus('idle');
   };
@@ -240,23 +259,20 @@ export function RostoQuiz() {
 
       case 'fimQuente':
         return (
-          <HotEnding
+          <WhatsAppEnding
             icon={<CheckCircle size={34} />}
             firstName={firstName}
-            protocolName={ROSTO_PROTOCOL.name}
-            eyebrow="Promoção garantida"
             intro={
               <>
-                Você pegou o <strong className="font-semibold text-brand-accent">Pague 2, leve 4</strong>. Este é o resultado
-                que te espera:
+                O seu <strong className="font-semibold text-brand-accent">Pague 2, leve 4</strong> está separado. Mande a mensagem
+                para a clínica e escolha o seu horário.
               </>
             }
             highlight={<BeforeAfter />}
-            callText={(dentro) =>
-              `A ${RECEPTION_NAME}, da nossa recepção, vai te ligar ${
-                dentro ? 'nos próximos 15 minutos' : 'no próximo horário comercial (seg. a sex., das 9h às 19h)'
-              } para confirmar a sua sessão.`
-            }
+            // O CRM reconhece "Sou <nome>, fiz o quiz do rosto" quando ela escreve de outro
+            // número (quiz-confirm/match.ts de lá): mudou aqui, mude lá.
+            message={`Olá! Sou ${firstName}, fiz o quiz do rosto e quero garantir o Pague 2, leve 4.`}
+            onTap={onWhatsAppTap}
           />
         );
 

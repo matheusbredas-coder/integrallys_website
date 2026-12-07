@@ -25,15 +25,30 @@ export type LeadPayload = {
  * `duplicate`: o CRM já tinha esse telefone (últimos 30 dias) e só anotou o reenvio. Quem
  * chama NÃO deve disparar o `Lead` do Meta de novo.
  */
-export type LeadResult = { ok: true; duplicate: boolean } | { ok: false; reason: "spam" | "config" | "network" | "phone" };
+export type LeadResult = { ok: true; duplicate: boolean; id?: string } | { ok: false; reason: "spam" | "config" | "network" | "phone" };
 
-async function readDuplicate(res: Response): Promise<boolean> {
+async function readSaved(res: Response): Promise<{ duplicate: boolean; id?: string }> {
   try {
-    const body = (await res.json()) as { duplicate?: unknown };
-    return body.duplicate === true;
+    const body = (await res.json()) as { duplicate?: unknown; id?: unknown };
+    return { duplicate: body.duplicate === true, id: typeof body.id === "string" ? body.id : undefined };
   } catch {
-    return false;
+    return { duplicate: false };
   }
+}
+
+/**
+ * Avisa o CRM que a pessoa tocou no botão do WhatsApp, para ele procurar a mensagem dela.
+ * É a mensagem que vira `Lead` no Meta. Vai como texto puro de propósito: JSON faria o
+ * navegador perguntar antes (preflight), e não dá tempo quando o WhatsApp abre por cima.
+ */
+export function confirmOnWhatsApp(leadId: string): void {
+  if (!WEBHOOK_URL) return;
+  void fetch(`${WEBHOOK_URL}/confirm`, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain" },
+    body: JSON.stringify({ id: leadId }),
+    keepalive: true,
+  }).catch(() => {}); // sem rede agora: a varredura diária do CRM encontra
 }
 
 /**
@@ -67,7 +82,7 @@ export async function submitLead(payload: LeadPayload): Promise<LeadResult> {
         submitted_at: new Date().toISOString(),
       }),
     });
-    return res.ok ? { ok: true, duplicate: await readDuplicate(res) } : { ok: false, reason: "network" };
+    return res.ok ? { ok: true, ...(await readSaved(res)) } : { ok: false, reason: "network" };
   } catch {
     return { ok: false, reason: "network" };
   }
@@ -84,6 +99,8 @@ export type QuizLeadPayload = {
   website: string;
   /** Qual dos quizzes: aparece no CRM como "Nome do formulário". */
   formulario?: string;
+  /** O `Lead` do Meta espera a mensagem no WhatsApp, em vez de sair no fim do quiz. */
+  confirmaNoWhatsApp?: boolean;
 };
 
 /**
@@ -110,11 +127,12 @@ export async function submitQuizLead(payload: QuizLeadPayload): Promise<LeadResu
         "Protocolo de interesse": payload.protocolo,
         Qualificação: payload.qualificacao,
         ...payload.respostas,
+        ...(payload.confirmaNoWhatsApp ? { Confirmação: "whatsapp" } : {}),
         ...attributionFields(),
         submitted_at: new Date().toISOString(),
       }),
     });
-    return res.ok ? { ok: true, duplicate: await readDuplicate(res) } : { ok: false, reason: "network" };
+    return res.ok ? { ok: true, ...(await readSaved(res)) } : { ok: false, reason: "network" };
   } catch {
     return { ok: false, reason: "network" };
   }
