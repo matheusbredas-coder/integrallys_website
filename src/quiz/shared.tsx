@@ -83,12 +83,15 @@ export function QuizShell({
   screen,
   step,
   labels,
+  bar,
   onBack,
   children,
 }: {
   screen: string;
   step: number | undefined;
   labels?: string[];
+  /** Barra de progresso no topo, no lugar das bolinhas numeradas e do rodapé. */
+  bar?: boolean;
   onBack: () => void;
   children: ReactNode;
 }) {
@@ -108,7 +111,22 @@ export function QuizShell({
       <main className="flex min-h-0 w-full max-w-3xl flex-1 flex-col overflow-hidden rounded-3xl border border-slate-100 bg-white shadow-2xl shadow-slate-200/50 sm:my-auto sm:flex-initial">
         {step && (
           <div className="shrink-0 px-4 pt-4 sm:px-10 sm:pt-8">
-            <Stepper current={step} labels={labels} />
+            {bar ? (
+              <div
+                role="progressbar"
+                aria-valuemin={0}
+                aria-valuemax={labels?.length}
+                aria-valuenow={step}
+                className="h-2 overflow-hidden rounded-full bg-slate-100"
+              >
+                <div
+                  className="h-full rounded-full bg-brand-accent transition-[width] duration-500"
+                  style={{ width: `${Math.round((step / (labels?.length ?? 1)) * 100)}%` }}
+                />
+              </div>
+            ) : (
+              <Stepper current={step} labels={labels} />
+            )}
             <div className="mt-3 sm:mt-5">
               <BackButton onClick={onBack} />
             </div>
@@ -128,7 +146,7 @@ export function QuizShell({
           </motion.section>
         </AnimatePresence>
 
-        {step && <ProgressFooter current={step} total={labels?.length} />}
+        {step && !bar && <ProgressFooter current={step} total={labels?.length} />}
       </main>
     </div>
   );
@@ -197,6 +215,7 @@ export function ContactForm({
   whatsappMessage,
   offer,
   badge = 'Promoção deste mês',
+  submitLabel = 'Garantir minha promoção',
 }: {
   contact: Contact;
   setContact: Dispatch<SetStateAction<Contact>>;
@@ -208,6 +227,7 @@ export function ContactForm({
   offer?: ReactNode;
   /** Texto da etiqueta de cima. */
   badge?: string;
+  submitLabel?: string;
 }) {
   const { phoneWrong, contactValid } = contactCheck(contact);
   return (
@@ -276,7 +296,7 @@ export function ContactForm({
       )}
       <div className="flex flex-col items-center gap-3">
         <ContinueButton type="submit" disabled={!contactValid || status === 'sending'}>
-          {status === 'sending' ? 'Enviando…' : 'Garantir minha promoção'}
+          {status === 'sending' ? 'Enviando…' : submitLabel}
         </ContinueButton>
         <p className="text-center text-xs text-brand-muted">
           Seus dados ficam só com a Integrallys e servem para falarmos com você sobre o tratamento.
@@ -416,8 +436,9 @@ export function Question({
 }: {
   title: ReactNode;
   hint?: ReactNode;
-  disabled: boolean;
-  onNext: () => void;
+  disabled?: boolean;
+  /** Sem `onNext` não há botão: tocar na resposta já avança. */
+  onNext?: () => void;
   note?: ReactNode;
   fill?: boolean;
   children: ReactNode;
@@ -426,10 +447,12 @@ export function Question({
     <div className="flex h-full min-h-0 flex-col justify-center-safe gap-[clamp(1rem,3.5dvh,2.5rem)]">
       <QuestionHeader title={title} hint={hint} />
       <div className={`flex justify-center ${fill ? 'min-h-0 flex-1' : 'shrink-0'}`}>{children}</div>
-      <div className="flex shrink-0 flex-col items-center gap-2">
-        {note && <p className="text-sm text-brand-muted">{note}</p>}
-        <ContinueButton disabled={disabled} onClick={onNext} />
-      </div>
+      {(note || onNext) && (
+        <div className="flex shrink-0 flex-col items-center gap-2">
+          {note && <p className="text-sm text-brand-muted">{note}</p>}
+          {onNext && <ContinueButton disabled={disabled} onClick={onNext} />}
+        </div>
+      )}
     </div>
   );
 }

@@ -126,6 +126,46 @@ export function OptionCircle<V extends string>({
   );
 }
 
+/** Uma resposta em linha, para textos mais longos. `visual` substitui o ícone. */
+export function OptionRow<V extends string>({
+  option,
+  visual,
+  selected,
+  onClick,
+  multi,
+}: {
+  option: Option<V>;
+  /** Dá para marcar várias: caixinha no lugar da seta, porque tocar não avança. */
+  multi?: boolean;
+  visual?: ReactNode;
+  selected: boolean;
+  onClick: () => void;
+}) {
+  const Icon = option.icon;
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-pressed={selected}
+      className={`group flex w-full items-center gap-4 rounded-2xl px-4 text-left outline-none transition-all duration-200 focus-visible:ring-2 focus-visible:ring-brand-accent/40 ${
+        visual ? 'py-[clamp(0.5rem,1.4dvh,0.9rem)]' : 'py-[clamp(0.55rem,1.5dvh,0.9rem)]'
+      } ${selected ? 'bg-brand-gold/15 ring-2 ring-brand-gold' : 'bg-white ring-1 ring-slate-200 hover:ring-brand-gold/70'}`}
+    >
+      {visual ?? (
+        <span className="flex size-11 shrink-0 items-center justify-center rounded-full bg-brand-beige ring-1 ring-slate-200">
+          {Icon && <Icon size={21} strokeWidth={1.6} className="text-brand-accent" />}
+        </span>
+      )}
+      <span className="flex-1 font-medium leading-snug text-slate-900">{option.label}</span>
+      <span
+        className={`flex size-6 shrink-0 items-center justify-center rounded-full ${selected ? 'bg-brand-gold text-white' : multi ? 'ring-1 ring-inset ring-slate-300' : 'text-slate-300 group-hover:text-brand-gold'}`}
+      >
+        {selected ? <Check size={14} strokeWidth={3} /> : !multi && <ArrowRight size={16} />}
+      </span>
+    </button>
+  );
+}
+
 // 3 colunas numa grade de 6: cada opção ocupa 2, e quando a última linha tem só duas
 // (5 opções) a primeira delas começa na coluna 2, centralizando a linha como na referência.
 const COLS = {

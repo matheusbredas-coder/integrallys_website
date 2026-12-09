@@ -118,6 +118,6 @@ export function protocolOf(a: Answers): { slug: ProtocolSlug; name: string } {
 }
 
 /** Rótulo legível de uma resposta, para o CRM mostrar o texto e não o código. */
-export function labelOf<V extends string>(options: Option<V>[], value: V | undefined): string {
+export function labelOf<V extends string>(options: { value: V; label: string }[], value: V | undefined): string {
   return options.find((o) => o.value === value)?.label ?? '';
 }

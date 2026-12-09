@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { CheckCircle, MapPin } from 'lucide-react';
+import { CalendarClock, CheckCircle, MapPin } from 'lucide-react';
 import heroImg from '../assets/images/hero.jpg';
 import antesImg from '../assets/images/quiz/rosto-antes.jpg';
 import depoisImg from '../assets/images/quiz/rosto-depois.jpg';
@@ -8,8 +8,22 @@ import { identifyPixelUser, trackPixelCustom } from '../lib/pixel';
 import { markSentFromThisBrowser } from '../lib/leadOnce';
 import { confirmOnWhatsApp, submitQuizLead } from '../lib/lead';
 import { CityMap } from './CityMap';
-import { IN_AREA, INICIOS, labelOf } from './questions';
-import { AREAS_ROSTO, JA_FEZ, ROSTO_PROTOCOL, rostoTierOf, type RostoAnswers } from './questions-rosto';
+import { IN_AREA, labelOf } from './questions';
+import {
+  AREAS_ROSTO,
+  BARREIRAS,
+  DATAS,
+  JA_FEZ,
+  ROSTO_PROTOCOL,
+  TEMPOS,
+  datasAbertas,
+  diaCurto,
+  prazoDe,
+  rostoTierOf,
+  type Prazo,
+  type RostoAnswers,
+} from './questions-rosto';
+import { JanelaInsight, MapaResultado, RespostaInsight } from './rosto-insights';
 import {
   SEMANAL,
   ContactForm,
@@ -25,21 +39,52 @@ import {
   toggle,
   type Contact,
 } from './shared';
-import { OptionCircle, OptionGrid } from './ui';
+import { OptionCircle, OptionGrid, OptionRow } from './ui';
 
-type Screen = 'capa' | 'areas' | 'jaFez' | 'cidade' | 'semanal' | 'inicio' | 'contato' | 'fimQuente' | 'fimFora';
+type Screen =
+  | 'capa'
+  | 'areas'
+  | 'jaFez'
+  | 'barreira'
+  | 'tempo'
+  | 'resposta'
+  | 'cidade'
+  | 'semanal'
+  | 'data'
+  | 'janela'
+  | 'mapa'
+  | 'contato'
+  | 'fimQuente'
+  | 'fimFora';
 
-const STEP_LABELS = ['Objetivo', 'Experiência', 'Cidade', 'Início', 'Contato'];
+const STEP_LABELS = ['Objetivo', 'Experiência', 'Sobre você', 'Cidade', 'Data', 'Contato'];
 
-/** Número da etapa no topo. "semanal" é um desvio da etapa 3, não uma etapa nova. */
+/** Número da etapa no topo. As páginas sem pergunta ficam na etapa da resposta que explicam. */
 const STEP_OF: Partial<Record<Screen, number>> = {
   areas: 1,
   jaFez: 2,
-  cidade: 3,
-  semanal: 3,
-  inicio: 4,
-  contato: 5,
+  barreira: 3,
+  tempo: 3,
+  resposta: 3,
+  cidade: 4,
+  semanal: 4,
+  data: 5,
+  janela: 5,
+  mapa: 6,
+  contato: 6,
 };
+
+/** Só no localhost: pular direto para uma tela precisa de respostas para ela mostrar. */
+const DEV_ANSWERS: RostoAnswers = {
+  areas: ['testa', 'olhos'],
+  jaFez: 'nao',
+  barreiras: ['agulha'],
+  cidade: 'vila-velha',
+  data: 'reveillon',
+};
+
+/** O tempo de ver a resposta marcada antes de a tela andar sozinha. */
+const ADVANCE_MS = 300;
 
 /** Separa este quiz do quiz do corpo no GA4 e nos eventos próprios do Pixel. */
 const QUIZ = 'rosto';
@@ -50,15 +95,22 @@ export function RostoQuiz() {
     return dev ? ['capa', dev.screen] : ['capa'];
   });
   const screen = history[history.length - 1];
-  const [answers, setAnswers] = useState<RostoAnswers>({ areas: [] });
+  const [answers, setAnswers] = useState<RostoAnswers>(() => (devStart() ? DEV_ANSWERS : { areas: [], barreiras: [] }));
   const [contact, setContact] = useState<Contact>(() => ({ nome: devStart()?.nome ?? '', whatsapp: '', website: '' }));
   const [status, setStatus] = useState<'idle' | 'sending' | 'error'>('idle');
   const [leadId, setLeadId] = useState<string | undefined>();
   const tapped = useRef(false);
 
-  const go = (next: Screen) => setHistory((h) => [...h, next]);
+  // Só anda se a tela que pediu ainda é a atual: um toque duplo, ou um toque na tela que está
+  // saindo, não pula uma pergunta.
+  const go = (next: Screen) => setHistory((h) => (h[h.length - 1] === screen ? [...h, next] : h));
   const back = () => setHistory((h) => (h.length > 1 ? h.slice(0, -1) : h));
   const set = <K extends keyof RostoAnswers>(key: K, value: RostoAnswers[K]) => setAnswers((a) => ({ ...a, [key]: value }));
+  /** Pergunta de uma resposta só: tocar marca e já avança. */
+  const choose = <K extends keyof RostoAnswers>(key: K, value: RostoAnswers[K], next: Screen) => {
+    set(key, value);
+    setTimeout(() => go(next), ADVANCE_MS);
+  };
 
   // Uma tela vista = um evento no GA4: é o que mostra em qual pergunta as pessoas desistem.
   useEffect(() => {
@@ -85,10 +137,10 @@ export function RostoQuiz() {
 
   const step = STEP_OF[screen];
 
-  const afterCidade = () => go(answers.cidade && IN_AREA.has(answers.cidade) ? 'inicio' : 'semanal');
+  const afterCidade = () => go(answers.cidade && IN_AREA.has(answers.cidade) ? 'data' : 'semanal');
 
   const afterSemanal = () => {
-    if (answers.semanal === 'sim') return go('inicio');
+    if (answers.semanal === 'sim') return go('data');
     trackPixelCustom('QuizForaDaArea', { cidade: cityName(answers.cidade), quiz: QUIZ });
     trackEvent('quiz_fora_da_area', { cidade: cityName(answers.cidade), quiz: QUIZ });
     go('fimFora');
@@ -113,12 +165,22 @@ export function RostoQuiz() {
       respostas: {
         Tratamento: 'Toxina botulínica',
         'O que mais incomoda': answers.areas.map((v) => labelOf(AREAS_ROSTO, v)).join(', '),
+        // ATENÇÃO: o CRM só guarda os rótulos da lista dele (form-leads/site-lead.ts). Os três
+        // novos precisam entrar lá ANTES de publicar, senão a resposta some sem erro.
         'Já fez toxina': labelOf(JA_FEZ, answers.jaFez),
+        'O que impediu até hoje': answers.jaFez === 'nao' ? answers.barreiras.map((v) => labelOf(BARREIRAS, v)).join(', ') : '',
+        'Última aplicação': answers.jaFez === 'sim' ? labelOf(TEMPOS, answers.tempo) : '',
         Cidade: cityName(answers.cidade),
         'Consegue vir à clínica': answers.semanal ? labelOf(SEMANAL, answers.semanal) : 'Mora na área',
-        'Quando quer começar': labelOf(INICIOS, answers.inicio),
+        'Quando quer começar': labelOf(DATAS, answers.data),
       },
     });
+
+    // No localhost não há CRM configurado: mostra a tela final sem enviar nada.
+    if (import.meta.env.DEV && 'reason' in result && result.reason === 'config') {
+      setStatus('idle');
+      return setHistory((h) => [...h, 'fimQuente']);
+    }
 
     if (!result.ok) {
       // A lead não pode morrer aqui: o erro oferece o WhatsApp da clínica.
@@ -138,10 +200,12 @@ export function RostoQuiz() {
     });
     trackPixelCustom('QuizCompleto', { quiz: QUIZ });
     setLeadId(result.id);
-    go('fimQuente');
+    // Direto, sem o `go`: a lead já foi gravada, então termina mesmo se ela tocou em Voltar.
+    setHistory((h) => [...h, 'fimQuente']);
     setStatus('idle');
   };
 
+  const prazo = prazoDe(answers.data);
   const firstName = contact.nome.trim().split(/\s+/)[0] ?? '';
 
   const body = (() => {
@@ -152,7 +216,7 @@ export function RostoQuiz() {
             image={heroImg}
             imageClassName="object-[75%_center]"
             title="Descubra o tratamento ideal para o seu rosto"
-            text="Responda 5 perguntas rápidas para ter acesso a uma oferta exclusiva."
+            text="Responda 6 perguntas rápidas e receba o seu resultado, com uma oferta exclusiva."
             onStart={() => go('areas')}
           />
         );
@@ -180,13 +244,60 @@ export function RostoQuiz() {
 
       case 'jaFez':
         return (
-          <Question title="Você já fez aplicação de toxina botulínica?" disabled={!answers.jaFez} onNext={() => go('cidade')}>
+          <Question title="Você já fez aplicação de toxina botulínica?">
             <OptionGrid>
               {JA_FEZ.map((o) => (
-                <OptionCircle key={o.value} option={o} selected={answers.jaFez === o.value} onClick={() => set('jaFez', o.value)} />
+                <OptionCircle
+                  key={o.value}
+                  option={o}
+                  selected={answers.jaFez === o.value}
+                  onClick={() => choose('jaFez', o.value, o.value === 'sim' ? 'tempo' : 'barreira')}
+                />
               ))}
             </OptionGrid>
           </Question>
+        );
+
+      case 'barreira':
+        return (
+          <Question
+            title="O que te impediu até hoje?"
+            hint="Você pode selecionar mais de uma opção."
+            disabled={answers.barreiras.length === 0}
+            onNext={() => go('resposta')}
+          >
+            <div className="grid w-full max-w-md gap-[clamp(0.4rem,1.2dvh,0.7rem)] sm:max-w-2xl sm:grid-cols-2">
+              {BARREIRAS.map((o) => (
+                <OptionRow
+                  key={o.value}
+                  multi
+                  option={o}
+                  selected={answers.barreiras.includes(o.value)}
+                  onClick={() => set('barreiras', toggle(answers.barreiras, o.value))}
+                />
+              ))}
+            </div>
+          </Question>
+        );
+
+      case 'tempo':
+        return (
+          <Question title="Faz quanto tempo da última aplicação?">
+            <div className="flex w-full max-w-md flex-col gap-[clamp(0.5rem,1.6dvh,0.9rem)]">
+              {TEMPOS.map((o) => (
+                <OptionRow key={o.value} option={o} selected={answers.tempo === o.value} onClick={() => choose('tempo', o.value, 'resposta')} />
+              ))}
+            </div>
+          </Question>
+        );
+
+      case 'resposta':
+        return (
+          <RespostaInsight
+            tempo={answers.jaFez === 'sim' ? answers.tempo : undefined}
+            barreiras={answers.barreiras}
+            onNext={() => go('cidade')}
+          />
         );
 
       case 'cidade':
@@ -233,16 +344,27 @@ export function RostoQuiz() {
           />
         );
 
-      case 'inicio':
+      case 'data':
         return (
-          <Question title="Quando você quer começar?" disabled={!answers.inicio} onNext={() => go('contato')}>
-            <div className="flex flex-col items-center gap-[clamp(0.25rem,1.5dvh,1rem)]">
-              {INICIOS.map((o) => (
-                <OptionCircle key={o.value} stacked option={o} selected={answers.inicio === o.value} onClick={() => set('inicio', o.value)} />
+          <Question title="Para quando você quer estar pronta?">
+            <div className="flex w-full max-w-md flex-col gap-[clamp(0.4rem,1.2dvh,0.7rem)]">
+              {datasAbertas().map((o) => (
+                <OptionRow
+                  key={o.value}
+                  option={o}
+                  selected={answers.data === o.value}
+                  onClick={() => choose('data', o.value, o.value === 'pesquisando' ? 'mapa' : 'janela')}
+                />
               ))}
             </div>
           </Question>
         );
+
+      case 'janela':
+        return <JanelaInsight data={answers.data} prazo={prazo} onNext={() => go('mapa')} />;
+
+      case 'mapa':
+        return <MapaResultado answers={answers} prazo={prazo} onNext={() => go('contato')} />;
 
       case 'contato':
         return (
@@ -251,8 +373,9 @@ export function RostoQuiz() {
             setContact={setContact}
             status={status}
             onSubmit={submit}
-            badge="Promoção liberada"
-            offer={<RostoOffer />}
+            badge="Falta pouco"
+            offer={<RostoOffer prazo={prazo} />}
+            submitLabel="Liberar minha condição"
             whatsappMessage="Olá! Fiz o quiz do rosto no site e quero saber da promoção deste mês."
           />
         );
@@ -264,8 +387,9 @@ export function RostoQuiz() {
             firstName={firstName}
             intro={
               <>
-                O seu <strong className="font-semibold text-brand-accent">Pague 2, leve 4</strong> está separado. Mande a mensagem
-                para a clínica e escolha o seu horário.
+                O seu <strong className="font-semibold text-brand-accent">Pague 2, leve 4</strong> está liberado: as 4 áreas em{' '}
+                <strong className="font-semibold text-brand-accent">até 10x de R$95</strong>. Mande a mensagem para a clínica e
+                escolha o seu horário{prazo ? ` até ${diaCurto(prazo.aplicarAte)}` : ''}.
               </>
             }
             highlight={<BeforeAfter />}
@@ -290,8 +414,22 @@ export function RostoQuiz() {
 
   return (
     <>
-      {import.meta.env.DEV && <DevMenu current={screen} onPick={go} />}
-      <QuizShell screen={screen} step={step} labels={STEP_LABELS} onBack={back}>
+      {import.meta.env.DEV && (
+        <DevMenu
+          current={screen}
+          onPick={(s) => {
+            // As respostas que já existem ficam; só preenche as que faltam para a tela abrir.
+            setAnswers((a) => ({
+              ...DEV_ANSWERS,
+              ...a,
+              areas: a.areas.length ? a.areas : DEV_ANSWERS.areas,
+              barreiras: a.barreiras.length ? a.barreiras : DEV_ANSWERS.barreiras,
+            }));
+            go(s);
+          }}
+        />
+      )}
+      <QuizShell screen={screen} step={step} labels={STEP_LABELS} bar onBack={back}>
         {body}
       </QuizShell>
     </>
@@ -303,10 +441,15 @@ const DEV_SCREENS: { id: Screen; label: string; horario?: 'dentro' | 'fora' }[] 
   { id: 'capa', label: 'Capa' },
   { id: 'areas', label: '1 Áreas' },
   { id: 'jaFez', label: '2 Já fez' },
-  { id: 'cidade', label: '3 Cidade' },
-  { id: 'semanal', label: '3b Semanal' },
-  { id: 'inicio', label: '4 Início' },
-  { id: 'contato', label: '5 Contato' },
+  { id: 'barreira', label: '3 Impediu' },
+  { id: 'tempo', label: '3 Tempo' },
+  { id: 'resposta', label: '3b Resposta' },
+  { id: 'cidade', label: '4 Cidade' },
+  { id: 'semanal', label: '4b Vem?' },
+  { id: 'data', label: '5 Data' },
+  { id: 'janela', label: '5b Prazo' },
+  { id: 'mapa', label: '6 Resultado' },
+  { id: 'contato', label: '6b Contato' },
   { id: 'fimQuente', label: 'Fim · no horário', horario: 'dentro' },
   { id: 'fimQuente', label: 'Fim · fora do horário', horario: 'fora' },
   { id: 'fimFora', label: 'Fim · fora da cidade' },
@@ -369,55 +512,25 @@ function BeforeAfter() {
 }
 
 /**
- * A oferta do anúncio de toxina (Pague 2 Leve 4) no lugar do "Falta pouco!" do contato: a
- * pessoa preenche para ter acesso, com 10 minutos no relógio (pedido do Matheus, 27/10).
+ * A oferta do anúncio (Pague 2 Leve 4) no lugar do "Falta pouco!" do contato. O valor só aparece
+ * na tela final: é o que a pessoa libera ao preencher. No lugar do antigo relógio de 10 minutos,
+ * que zerava sem nada acontecer, vai o prazo de verdade da festa que ela escolheu.
  */
-function RostoOffer() {
+function RostoOffer({ prazo }: { prazo: Prazo | null }) {
   return (
     <div className="mx-auto max-w-xl shrink-0 text-center">
-      <OfferCountdown />
-      <h2 className="mt-[clamp(0.75rem,2dvh,1.25rem)] font-serif text-[1.6rem] font-bold leading-tight tracking-tight text-brand-accent sm:text-3xl">
-        Pague 2, leve 4
+      <h2 className="font-serif text-[1.6rem] font-bold leading-tight tracking-tight text-brand-accent sm:text-3xl">
+        Libere o seu Pague 2, leve 4
       </h2>
       <p className="mt-2 text-sm leading-snug text-brand-muted sm:mt-3 sm:text-base">
-        Escolha 2 áreas e ganhe as outras 2: testa, entre as sobrancelhas, nariz e ao redor dos olhos.{' '}
-        <strong className="font-semibold text-brand-accent">Em até 10x de R$95.</strong>
+        Escolha 2 áreas e ganhe as outras 2. O valor e as parcelas aparecem na próxima tela.
       </p>
-    </div>
-  );
-}
-
-const OFFER_MS = 10 * 60 * 1000;
-const pad = (n: number) => String(n).padStart(2, '0');
-/** Quando a pessoa viu a oferta pela primeira vez: voltar e avançar não zera o relógio. */
-let offerDeadline: number | null = null;
-
-function OfferCountdown() {
-  const [now, setNow] = useState(() => Date.now());
-  offerDeadline ??= now + OFFER_MS;
-  useEffect(() => {
-    const id = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(id);
-  }, []);
-
-  // Chega a 00:00 e para; a oferta continua valendo, o formulário não trava.
-  const left = Math.max(0, Math.ceil((offerDeadline - now) / 1000));
-  const parts: [number, string][] = [
-    [Math.floor(left / 60), 'min'],
-    [left % 60, 'seg'],
-  ];
-
-  return (
-    <div className="flex items-start justify-center gap-4 sm:gap-5" aria-label="Tempo para garantir a promoção">
-      {parts.map(([n, label], i) => (
-        <div key={label} className="flex items-start gap-4 sm:gap-5">
-          {i > 0 && <span className="text-xl font-light leading-none text-slate-300">:</span>}
-          <div className="flex flex-col items-center">
-            <span className="text-xl font-semibold leading-none tabular-nums text-brand-accent sm:text-2xl">{pad(n)}</span>
-            <span className="mt-1 text-[9px] font-semibold uppercase tracking-[0.2em] text-brand-muted">{label}</span>
-          </div>
-        </div>
-      ))}
+      {prazo && (
+        <p className="mt-3 inline-flex items-center gap-2 rounded-full bg-brand-accent px-4 py-2 text-sm font-medium text-white">
+          <CalendarClock size={16} className="text-brand-gold" />
+          Para {prazo.nome}, aplique até {diaCurto(prazo.aplicarAte)}
+        </p>
+      )}
     </div>
   );
 }
