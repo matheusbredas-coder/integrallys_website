@@ -120,7 +120,7 @@ const rejuvenescimentoFacial: Protocol = {
   ],
   journey: [
     {
-      step: 'Avaliação sem custo',
+      step: 'Avaliação individual',
       detail:
         'Conversamos sobre o que te incomoda e o que você espera. Analisamos sua pele, sua anatomia e sua rotina antes de qualquer indicação.',
     },
@@ -167,7 +167,7 @@ const rejuvenescimentoFacial: Protocol = {
   seo: {
     title: 'Protocolo de Rejuvenescimento Facial — Integrallys Estética Avançada, Vila Velha ES',
     description:
-      'Protocolo completo de rejuvenescimento facial em Vila Velha (ES): toxina botulínica, bioestimulador de colágeno, microagulhamento com PDRN e preenchimento. Avaliação inicial sem custo.',
+      'Protocolo completo de rejuvenescimento facial em Vila Velha (ES): toxina botulínica, bioestimulador de colágeno, microagulhamento com PDRN e preenchimento. Avaliação individual antes de qualquer indicação.',
   },
 };
 
@@ -249,7 +249,7 @@ const emagrecimentoIntegrado: Protocol = {
   ],
   journey: [
     {
-      step: 'Avaliação sem custo',
+      step: 'Avaliação individual',
       detail:
         'Entendemos seu histórico, sua rotina e seus objetivos. Avaliamos as áreas que te incomodam antes de propor qualquer plano.',
     },
@@ -301,7 +301,7 @@ const emagrecimentoIntegrado: Protocol = {
   seo: {
     title: 'Protocolo de Emagrecimento Integrado — Integrallys Estética Avançada, Vila Velha ES',
     description:
-      'Protocolo de emagrecimento em Vila Velha (ES): lipo enzimática, radiofrequência com drenagem, acelerador metabólico, vitaminas B12 e D e ventosa. Avaliação inicial sem custo.',
+      'Protocolo de emagrecimento em Vila Velha (ES): lipo enzimática, radiofrequência com drenagem, acelerador metabólico, vitaminas B12 e D e ventosa. Avaliação individual antes de qualquer indicação.',
   },
 };
 

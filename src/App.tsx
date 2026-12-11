@@ -169,9 +169,9 @@ const Hero = () => {
             <div>
                <div className="flex items-center gap-2 text-brand-accent mb-1">
                  <CheckCircle size={18} />
-                 <span className="font-bold text-slate-900">Consulta Grátis</span>
+                 <span className="font-bold text-slate-900">Avaliação Individual</span>
                </div>
-               <p className="text-xs text-brand-muted">Avaliação inicial sem custo</p>
+               <p className="text-xs text-brand-muted">Plano feito para o seu caso</p>
             </div>
             <div>
                <div className="flex items-center gap-2 text-brand-accent mb-1">

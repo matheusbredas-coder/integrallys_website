@@ -232,7 +232,7 @@ const CtaBand = ({ protocol }: { protocol: Protocol }) => (
         Dê o Primeiro Passo
       </span>
       <h2 className="text-3xl md:text-5xl font-bold font-serif tracking-tight mb-6 leading-tight">
-        Sua avaliação é <span className="italic italic-small font-normal">sem custo</span>
+        Comece pela <span className="italic italic-small font-normal">sua avaliação</span>
       </h2>
       <p className="text-brand-muted text-lg mb-10 max-w-2xl mx-auto leading-relaxed">
         Converse com nossa equipe para descobrir se o protocolo de {protocol.name} é o caminho
