@@ -272,9 +272,9 @@ export function JanelaInsight({ data, prazo, onNext }: { data?: DataAlvo; prazo:
     return (
       <Insight
         eyebrow="O seu prazo"
-        title="Conte de trás para frente"
-        visual={<DateCard label="Aplique pelo menos" big={`${DIAS_EFEITO} dias antes`} />}
-        text={`O efeito completo leva cerca de ${DIAS_EFEITO} dias. Conte para a equipe a data do seu evento, e ela encontra o horário certo.`}
+        title="Para o Réveillon, aplique o quanto antes"
+        visual={<DateCard label="Aplicando nos próximos dias, efeito completo perto de" big={diaLongo(somaDias(hojeBR(), DIAS_EFEITO + 2))} />}
+        text={`As primeiras mudanças costumam aparecer em poucos dias. O efeito completo leva cerca de ${DIAS_EFEITO}, então cada dia conta.`}
         onNext={onNext}
       />
     );
@@ -297,7 +297,7 @@ export function MapaResultado({ answers, prazo, onNext }: { answers: RostoAnswer
   const quando = prazo
     ? `Aplicar até ${diaCurto(prazo.aplicarAte)} (${faltamTexto(prazo.faltam).toLowerCase()})`
     : data === 'evento'
-      ? `Aplicar ${DIAS_EFEITO} dias antes do evento`
+      ? 'Aplicar o quanto antes, para o Réveillon'
       : data === 'quantoAntes'
         ? 'Aplicar nos próximos dias'
         : 'Aplicar quando você decidir';

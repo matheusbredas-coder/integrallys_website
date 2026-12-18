@@ -2,7 +2,6 @@ import {
   Battery,
   BatteryFull,
   BatteryLow,
-  CalendarHeart,
   PartyPopper,
   Search,
   ShieldCheck,
@@ -63,9 +62,8 @@ export const TEMPOS: Option<Tempo>[] = [
 
 export type DataAlvo = 'reveillon' | 'carnaval' | 'evento' | 'quantoAntes' | 'pesquisando';
 export const DATAS: Option<DataAlvo>[] = [
-  { value: 'reveillon', label: 'Réveillon', icon: PartyPopper },
   { value: 'carnaval', label: 'Carnaval', icon: Sun },
-  { value: 'evento', label: 'Um evento meu', icon: CalendarHeart },
+  { value: 'evento', label: 'Réveillon', icon: PartyPopper },
   { value: 'quantoAntes', label: 'O quanto antes', icon: Zap },
   { value: 'pesquisando', label: 'Só estou pesquisando', icon: Search },
 ];

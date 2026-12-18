@@ -346,7 +346,7 @@ export function RostoQuiz() {
 
       case 'data':
         return (
-          <Question title="Para quando você quer estar pronta?">
+          <Question title="Até quando você precisa ver resultados?">
             <div className="flex w-full max-w-md flex-col gap-[clamp(0.4rem,1.2dvh,0.7rem)]">
               {datasAbertas().map((o) => (
                 <OptionRow
